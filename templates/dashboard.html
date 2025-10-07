@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}Energy Dashboard{% endblock %}
+{% block styles %}
+<style>
+  body { background: linear-gradient(135deg, #1f1c2c 0%, #928DAB 100%); min-height: 100vh; }
+  .dash { max-width: 1280px; margin: 1.5rem auto; display: grid; grid-template-columns: 340px 1fr; gap: 1rem; }
+  .panel { background: white; border-radius: 16px; padding: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
+  .panel h2 { margin: 0 0 0.75rem; color: var(--dark-color); font-size: 1.25rem; }
+  .list { display: grid; gap: 0.5rem; }
+  .item { padding: 0.55rem 0.8rem; border: 1px solid #eee; border-radius: 10px; cursor: pointer; transition: var(--transition); }
+  .item:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.08); }
+  .item.active { border-color: var(--primary-color); background: #f4f7ff; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  .btn { padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; cursor: pointer; font-size: 0.9rem; }
+  .btn.primary { background: #edf2ff; border-color: #c7d2fe; color: #3730a3; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 0.75rem; margin-top: 0.5rem; }
+  .kpi { background: var(--light-color); border-radius: 12px; padding: 0.8rem; }
+  .kpi .label { color: var(--gray-color); font-size: 0.9rem; }
+  .kpi .value { font-size: 1.4rem; color: var(--dark-color); margin-top: 6px; }
+  .usage { margin-top: 0.5rem; }
+  .bar { height: 10px; background: #eee; border-radius: 6px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: #38b000; }
+  .bar.warn > span { background: #ffb703; }
+  .bar.alert > span { background: #e63946; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+  .card { background: var(--light-color); padding: 0.8rem; border-radius: 12px; }
+  .split { display: flex; justify-content: space-between; margin-top: 0.4rem; }
+  .muted { color: var(--gray-color); font-size: 0.95rem; }
+  .device-row { display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 0.6rem; background: #fff; border: 1px solid #eee; border-radius: 8px; margin-top: 6px; }
+  .toggle { appearance: none; width: 42px; height: 22px; background: #ccc; border-radius: 11px; position: relative; cursor: pointer; outline: none; transition: 0.2s; }
+  .toggle:checked { background: #4caf50; }
+  .toggle::after { content: ""; width: 18px; height: 18px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: 0.2s; }
+  .toggle:checked::after { left: 22px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="dash">
+  <div class="panel">
+    <h2>Select Scope</h2>
+    <div class="muted">Buildings</div>
+    <div id="buildings" class="list">
+      {% for b in buildings %}
+        <div class="item" data-bid="{{ b._id }}">{{ b.name }}</div>
+      {% endfor %}
+    </div>
+    <div style="margin-top:0.75rem;">
+      <div class="muted">Floors</div>
+      <div id="floors" class="list"></div>
+    </div>
+    <div style="margin-top:0.75rem;">
+      <div class="muted">Rooms</div>
+      <div id="rooms" class="list"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2 id="contextTitle">Overview</h2>
+    <div class="toolbar" id="scopeActions" style="display:none;">
+      <button class="btn" data-scope="room" data-type="fan" data-state="on">Room Fans ON</button>
+      <button class="btn" data-scope="room" data-type="fan" data-state="off">Room Fans OFF</button>
+      <button class="btn" data-scope="room" data-type="light" data-state="on">Room Lights ON</button>
+      <button class="btn" data-scope="room" data-type="light" data-state="off">Room Lights OFF</button>
+      <button class="btn" data-scope="floor" data-type="fan" data-state="off">Floor Fans OFF</button>
+      <button class="btn" data-scope="building" data-type="light" data-state="off">Building Lights OFF</button>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">People</div><div class="value" id="kpi-people">0</div></div>
+      <div class="kpi"><div class="label">Total Watts</div><div class="value" id="kpi-watts">0 W</div></div>
+      <div class="kpi"><div class="label">Capacity</div><div class="value" id="kpi-capacity">0 W</div></div>
+      <div class="kpi"><div class="label">Usage</div><div class="value" id="kpi-usage">0%</div></div>
+    </div>
+
+    <div class="usage">
+      <div class="muted">Capacity usage</div>
+      <div id="usageBar" class="bar"><span style="width:0%"></span></div>
+    </div>
+
+    <div class="grid" id="detailGrid" style="margin-top:0.75rem;">
+      <div class="card">
+        <div class="muted">Select a room to view controls and device states.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const el = (id) => document.getElementById(id);
+  const buildingsEl = el('buildings');
+  const floorsEl = el('floors');
+  const roomsEl = el('rooms');
+  const toolbar = el('scopeActions');
+
+  let current = { building: null, floor: null, room: null, roomName: null };
+
+  function setActive(list, target) {
+    [...list.querySelectorAll('.item')].forEach(n => n.classList.remove('active'));
+    if (target) target.classList.add('active');
+  }
+  function setUsageBar(pct) {
+    const bar = document.getElementById('usageBar');
+    const span = bar.querySelector('span');
+    span.style.width = Math.min(100, Math.max(0, pct)).toFixed(0) + '%';
+    bar.classList.remove('warn','alert');
+    if (pct >= 80 && pct < 95) bar.classList.add('warn');
+    if (pct >= 95) bar.classList.add('alert');
+  }
+  function resetKpis() {
+    document.getElementById('kpi-people').textContent = '0';
+    document.getElementById('kpi-watts').textContent = '0 W';
+    document.getElementById('kpi-capacity').textContent = '0 W';
+    document.getElementById('kpi-usage').textContent = '0%';
+    setUsageBar(0);
+  }
+
+  buildingsEl.addEventListener('click', async (e) => {
+    const item = e.target.closest('.item'); if (!item) return;
+    current.building = item.dataset.bid; current.floor = null; current.room = null;
+    setActive(buildingsEl, item); floorsEl.innerHTML = ''; roomsEl.innerHTML = '';
+    const floors = await fetch(`/energy/floors/${current.building}`).then(r=>r.json());
+    floorsEl.innerHTML = floors.map(f => `<div class="item" data-fid="${f._id}">${f.name}</div>`).join('');
+    document.getElementById('contextTitle').textContent = `Building: ${item.textContent}`;
+    toolbar.style.display = 'block'; resetKpis();
+    document.getElementById('detailGrid').innerHTML = `<div class="card"><div class="muted">Select a floor.</div></div>`;
+    const agg = await fetch(`/energy/building-aggregate/${current.building}`).then(r=>r.json());
+    updateAggregateKpis(agg);
+  });
+
+  floorsEl.addEventListener('click', async (e) => {
+    const item = e.target.closest('.item'); if (!item) return;
+    current.floor = item.dataset.fid; current.room = null;
+    setActive(floorsEl, item); roomsEl.innerHTML = '';
+    const rooms = await fetch(`/energy/rooms/${current.floor}`).then(r=>r.json());
+    roomsEl.innerHTML = rooms.map(r => `<div class="item" data-rid="${r._id}" data-people="${r.people_count||0}">${r.name} <span class="muted">(${r.kind||'room'})</span></div>`).join('');
+    document.getElementById('contextTitle').textContent = `Floor: ${item.textContent}`;
+    toolbar.style.display = 'block'; resetKpis();
+    document.getElementById('detailGrid').innerHTML = `<div class="card"><div class="muted">Select a room.</div></div>`;
+    const agg = await fetch(`/energy/floor-aggregate/${current.floor}`).then(r=>r.json());
+    updateAggregateKpis(agg);
+  });
+
+  roomsEl.addEventListener('click', async (e) => {
+    const item = e.target.closest('.item'); if (!item) return;
+    current.room = item.dataset.rid; current.roomName = item.textContent.trim();
+    setActive(roomsEl, item);
+    const data = await fetch(`/energy/room/${current.room}`).then(r=>r.json());
+    renderRoomDetail(data);
+    document.getElementById('contextTitle').textContent = `Room: ${data.room.name} (${data.room.kind||'room'})`;
+  });
+
+  function updateAggregateKpis(agg) {
+    const totalW = agg.total_watts || 0;
+    const capW = agg.capacity_watts || 0;
+    const pct = agg.usage_pct || 0;
+    document.getElementById('kpi-people').textContent = String(agg.people_total || 0);
+    document.getElementById('kpi-watts').textContent = `${totalW} W`;
+    document.getElementById('kpi-capacity').textContent = `${capW} W`;
+    document.getElementById('kpi-usage').textContent = `${pct.toFixed(0)}%`;
+    setUsageBar(pct);
+  }
+
+  function deviceRowsHtml(type, devices) {
+    const rows = devices.filter(d => d.type === type).map(d => `
+      <div class="device-row">
+        <div>#${d.index} • ${d.power_w} W</div>
+        <label>
+          <input type="checkbox" class="toggle" data-device="${d._id}" ${d.state === 'on' ? 'checked' : ''}/>
+        </label>
+      </div>
+    `).join('');
+    return rows || `<div class="muted">No ${type} devices</div>`;
+  }
+
+  async function renderRoomDetail(payload) {
+    const d = payload.per_type || {};
+    const totalW = payload.total_watts || 0;
+    const capW = payload.capacity_watts || 0;
+    const pct = payload.usage_pct || 0;
+    document.getElementById('kpi-people').textContent = String(payload.room.people_count || 0);
+    document.getElementById('kpi-watts').textContent = `${totalW} W`;
+    document.getElementById('kpi-capacity').textContent = `${capW} W`;
+    document.getElementById('kpi-usage').textContent = `${pct.toFixed(0)}%`;
+    setUsageBar(pct);
+
+    const order = ["fan","light","ac","projector"];
+    const label = { fan: "Fans", light: "Lights", ac: "AC", projector: "Projector" };
+    const detail = order.map(t => {
+      const s = d[t] || {on:0, off:0, total:0, watts_on:0, capacity_w:0};
+      return `
+        <div class="card">
+          <div style="font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+            <span>${label[t]}</span>
+            <span class="muted">${s.on}/${s.total} on • ${s.watts_on} W</span>
+          </div>
+          <div class="split"><span class="muted">Capacity</span><span>${s.capacity_w} W</span></div>
+          <div class="split" style="margin-top:6px;">
+            <button class="btn primary" data-action="room-type" data-type="${t}" data-state="on">All ${label[t]} ON</button>
+            <button class="btn" data-action="room-type" data-type="${t}" data-state="off">All ${label[t]} OFF</button>
+          </div>
+          <div id="dev-${t}"></div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('detailGrid').innerHTML = detail;
+
+    const full = await fetch(`/energy/room/${payload.room._id}`).then(r=>r.json());
+    const devs = full._devices || [];
+    ["fan","light","ac","projector"].forEach(t=>{
+      const container = document.querySelector(`#detailGrid #dev-${t}`);
+      if (container) container.innerHTML = deviceRowsHtml(t, devs);
+    });
+  }
+
+  toolbar.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const scope = btn.dataset.scope, dtype = btn.dataset.type, state = btn.dataset.state;
+    try {
+      if (scope === 'room' && current.room) {
+        await fetch(`/energy/toggle/room/${current.room}/${dtype}/${state}`, {method:'POST'});
+        const data = await fetch(`/energy/room/${current.room}`).then(r=>r.json());
+        renderRoomDetail(data);
+      } else if (scope === 'floor' && current.floor) {
+        await fetch(`/energy/toggle/floor/${current.floor}/${dtype}/${state}`, {method:'POST'});
+        const agg = await fetch(`/energy/floor-aggregate/${current.floor}`).then(r=>r.json());
+        updateAggregateKpis(agg);
+      } else if (scope === 'building' && current.building) {
+        await fetch(`/energy/toggle/building/${current.building}/${dtype}/${state}`, {method:'POST'});
+        const agg = await fetch(`/energy/building-aggregate/${current.building}`).then(r=>r.json());
+        updateAggregateKpis(agg);
+      }
+    } catch (err) { console.error(err); }
+  });
+
+  document.getElementById('detailGrid').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button'); 
+    if (btn && btn.dataset.action === 'room-type') {
+      const dtype = btn.dataset.type, state = btn.dataset.state;
+      if (current.room) {
+        await fetch(`/energy/toggle/room/${current.room}/${dtype}/${state}`, {method:'POST'});
+        const data = await fetch(`/energy/room/${current.room}`).then(r=>r.json());
+        renderRoomDetail(data);
+      }
+      return;
+    }
+    const sw = e.target.closest('input[data-device]');
+    if (sw) {
+      const id = sw.dataset.device;
+      await fetch(`/energy/toggle/device/${id}`, {method:'POST'});
+      const data = await fetch(`/energy/room/${current.room}`).then(r=>r.json());
+      renderRoomDetail(data);
+    }
+  });
+
+  (function autoInit() {
+    const first = buildingsEl.querySelector('.item');
+    if (first) first.click();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    body {
+        background: url('/static/bg.png') no-repeat center center fixed;
+        background-size: cover;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 1rem;
+        position: relative;
+    }
+
+    /* Add an overlay to improve readability */
+    body::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.4);
+        z-index: 0;
+    }
+
+    .login {
+        width: 100%;
+        max-width: 1000px;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-radius: 20px;
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        position: relative;
+        z-index: 1;
+    }
+
+    .login__content {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .login__img {
+        background-color: #000;
+        padding: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 250px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .login__img video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        position: absolute;
+        top: 0;
+        left: 0;
+        opacity: 0.8;
+    }
+
+    .login__img-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, rgba(67, 98, 238, 0.085), rgba(113, 9, 183, 0.14));
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1;
+    }
+
+    .login__img-text {
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 600;
+        text-align: center;
+        padding: 0 1rem;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .login__forms {
+        padding: 2rem;
+        width: 100%;
+    }
+
+    .login__title {
+        font-size: 1.8rem;
+        color: white;
+        margin-bottom: 1.5rem;
+        text-align: center;
+        font-weight: 600;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .login__box {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .login__icon {
+        position: absolute;
+        top: 50%;
+        left: 1rem;
+        transform: translateY(-50%);
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 1.2rem;
+    }
+
+    .login__input {
+        width: 100%;
+        padding: 1rem 1rem 1rem 3rem;
+        background: rgba(255, 255, 255, 0.1);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        border-radius: 10px;
+        font-size: 1rem;
+        transition: var(--transition);
+        outline: none;
+        color: white;
+    }
+
+    .login__input::placeholder {
+        color: rgba(255, 255, 255, 0.7);
+    }
+
+    .login__input:focus {
+        border-color: rgba(255, 255, 255, 0.5);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.15);
+    }
+
+    .login__forgot {
+        display: block;
+        text-align: right;
+        color: rgba(255, 255, 255, 0.9);
+        text-decoration: none;
+        margin-bottom: 1.5rem;
+        font-size: 0.9rem;
+        transition: var(--transition);
+    }
+
+    .login__forgot:hover {
+        color: white;
+        text-decoration: underline;
+    }
+
+    .login__button {
+        display: block;
+        width: 100%;
+        padding: 1rem;
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 10px;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: var(--transition);
+        text-align: center;
+        text-decoration: none;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        backdrop-filter: blur(5px);
+    }
+
+    .login__button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+    .login__account {
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 0.9rem;
+    }
+
+    .login__signin, .login__signup {
+        color: white;
+        font-weight: 500;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+
+    .login__signin:hover, .login__signup:hover {
+        color: rgba(255, 255, 255, 0.9);
+        text-decoration: underline;
+    }
+
+    .login__social {
+        display: flex;
+        justify-content: center;
+        margin-top: 1.5rem;
+    }
+
+    .login__social-icon {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        margin: 0 0.5rem;
+        color: white;
+        text-decoration: none;
+        transition: var(--transition);
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(5px);
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .login__social-icon:nth-child(1):hover {
+        background: rgba(59, 89, 152, 0.7);
+    }
+
+    .login__social-icon:nth-child(2):hover {
+        background: rgba(29, 161, 242, 0.7);
+    }
+
+    .login__social-icon:nth-child(3):hover {
+        background: rgba(219, 68, 55, 0.7);
+    }
+
+    .login__social-icon:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .login__social-icon i {
+        font-size: 1.2rem;
+    }
+
+    .none {
+        display: none;
+    }
+
+    .active {
+        display: block;
+    }
+
+    .login__switch {
+        text-align: center;
+        margin-top: 1rem;
+    }
+
+    .error-message {
+        background: rgba(220, 53, 69, 0.2);
+        color: white;
+        padding: 0.75rem;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+        text-align: center;
+        border: 1px solid rgba(220, 53, 69, 0.3);
+        backdrop-filter: blur(5px);
+    }
+
+    /* Responsive Styles */
+    @media (min-width: 768px) {
+        .login {
+            flex-direction: row;
+            height: 550px;
+        }
+
+        .login__content {
+            flex-direction: row;
+        }
+
+        .login__img {
+            width: 50%;
+            min-height: auto;
+            padding: 0;
+        }
+
+        .login__forms {
+            width: 50%;
+            padding: 3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+    }
+
+    @media (min-width: 992px) {
+        .login__forms {
+            padding: 4rem;
+        }
+    }
+
+    /* Animation for form switching */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .login__registre, .login__create {
+        animation: fadeIn 0.5s ease;
+    }
+</style>
+
+<div class="login">
+    <div class="login__content">
+        <div class="login__img">
+            <video id="loginVideo" autoplay muted loop>
+                <source src="/static/login.mp4" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+           
+        </div>
+
+        <div class="login__forms">
+            {% if error %}
+            <div class="error-message">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form method="post" action="/login" class="login__registre active" id="login-in">
+                <h1 class="login__title">Welcome Back</h1>
+
+                <div class="login__box">
+                    <i class='bx bx-envelope login__icon'></i>
+                    <input type="email" name="email" placeholder="Email" class="login__input" required>
+                </div>
+
+                <div class="login__box">
+                    <i class='bx bx-lock-alt login__icon'></i>
+                    <input type="password" name="password" placeholder="Password" class="login__input" required>
+                </div>
+
+                <a href="#" class="login__forgot">Forgot password?</a>
+
+                <button type="submit" class="login__button">Sign In</button>
+
+                <div class="login__switch">
+                    <span class="login__account">Don't have an Account?</span>
+                    <span class="login__signin" id="sign-up">Sign Up</span>
+                </div>
+            </form>
+
+            <form method="post" action="/register" class="login__create none" id="login-up">
+                <h1 class="login__title">Create Account</h1>
+
+                <div class="login__box">
+                    <i class='bx bx-user login__icon'></i>
+                    <input type="text" name="username" placeholder="Username" class="login__input" required>
+                </div>
+
+                <div class="login__box">
+                    <i class='bx bx-envelope login__icon'></i>
+                    <input type="email" name="email" placeholder="Email" class="login__input" required>
+                </div>
+
+                <div class="login__box">
+                    <i class='bx bx-lock-alt login__icon'></i>
+                    <input type="password" name="password" placeholder="Password" class="login__input" required>
+                </div>
+
+                <button type="submit" class="login__button">Sign Up</button>
+
+                <div class="login__switch">
+                    <span class="login__account">Already have an Account?</span>
+                    <span class="login__signup" id="sign-in">Sign In</span>
+                </div>
+
+                <div class="login__social">
+                    <a href="#" class="login__social-icon"><i class='bx bxl-facebook'></i></a>
+                    <a href="#" class="login__social-icon"><i class='bx bxl-twitter'></i></a>
+                    <a href="#" class="login__social-icon"><i class='bx bxl-google'></i></a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const signInButton = document.getElementById('sign-in');
+        const signUpButton = document.getElementById('sign-up');
+        const loginInForm = document.getElementById('login-in');
+        const loginUpForm = document.getElementById('login-up');
+        const loginVideo = document.getElementById('loginVideo');
+
+        // Try to play the video automatically
+        if (loginVideo) {
+            loginVideo.play().catch(function(error) {
+                console.log('Video autoplay failed:', error);
+            });
+        }
+
+        // Switch to Sign Up form
+        signUpButton.addEventListener('click', function(e) {
+            e.preventDefault();
+            loginInForm.classList.remove('active');
+            loginInForm.classList.add('none');
+            loginUpForm.classList.remove('none');
+            loginUpForm.classList.add('active');
+        });
+
+        // Switch to Sign In form
+        signInButton.addEventListener('click', function(e) {
+            e.preventDefault();
+            loginUpForm.classList.remove('active');
+            loginUpForm.classList.add('none');
+            loginInForm.classList.remove('none');
+            loginInForm.classList.add('active');
+        });
+    });
+</script>
+{% endblock %}
